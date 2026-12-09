@@ -62,7 +62,7 @@ jobs:
             exit 1
           fi
 
-          PROJECT_DIR=$(dirname "$SETTINGS_FILE")
+          PROJECT_DIR=$(realpath "$(dirname "$SETTINGS_FILE")")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Set up JDK 17
@@ -92,6 +92,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          mkdir -p "$PROJECT_DIR/app"
           KS_FILE="$PROJECT_DIR/app/release-key.jks"
           if [ -n "${KEYSTORE_BASE64:-}" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$KS_FILE"
@@ -106,13 +107,16 @@ jobs:
               -dname "CN=Cainari-Factory, OU=Mobile, O=Istratii, L=Chisinau, C=MD"
             echo "Generated release keystore for signing"
           fi
-          echo "KEYSTORE_PATH=$KS_FILE" >> "$GITHUB_ENV"
+          ABS_KS_PATH=$(realpath "$KS_FILE")
+          test -f "$ABS_KS_PATH"
+          echo "KEYSTORE_PATH=$ABS_KS_PATH" >> "$GITHUB_ENV"
 
       - name: Build Signed Release APK
         working-directory: ${{ env.PROJECT_DIR }}
         shell: bash
         run: |
           set -euo pipefail
+          test -f "$KEYSTORE_PATH"
           gradle assembleRelease --no-daemon
 
       - name: Verify Release APK and detect package name
