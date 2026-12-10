@@ -1,4 +1,4 @@
-name: Build and Test EDIT VIDEO Release APK
+name: Build and Test EDIT VIDEO v1.0 Native Release APK
 
 on:
   push:
@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   build_and_test:
-    name: Build Signed Release APK & Emulator Test
+    name: Build Signed Native Release APK v1.0 & Emulator Test
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -136,7 +136,7 @@ jobs:
           APP_PACKAGE=$("$BUILD_TOOLS_DIR/aapt2" dump badging "$APK" | sed -n "s/.*package: name='\([^']*\)'.*/\1/p")
           test -n "$APP_PACKAGE"
 
-          echo "Verified Release APK: $APK (package: $APP_PACKAGE)"
+          echo "Verified Native Release APK v1.0: $APK (package: $APP_PACKAGE)"
           ls -lh "$APK"
 
           echo "APK_PATH=$APK" >> "$GITHUB_ENV"
@@ -145,7 +145,7 @@ jobs:
       - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: EDIT-VIDEO-release-apk
+          name: EDIT-VIDEO-v1.0-release-apk
           path: ${{ env.APK_PATH }}
           if-no-files-found: error
           retention-days: 14
@@ -176,11 +176,20 @@ jobs:
 
           adb shell cmd uimode night yes
           adb logcat -c
-          adb shell am start -W -n "$LAUNCH_COMPONENT"
-          sleep 4
-          adb exec-out screencap -p > test-results/01_launch_dark.png
 
-          adb shell monkey -p "$APP_PACKAGE" --pct-syskeys 0 --pct-appswitch 0 --throttle 100 -s 120 -v 120 > test-results/monkey.log 2>&1 || true
+          adb shell am start -W -n "$LAUNCH_COMPONENT"
+          sleep 5
+          adb exec-out screencap -p > test-results/01_native_launch.png
+
+          adb shell monkey -p "$APP_PACKAGE" \
+            --pct-touch 55 \
+            --pct-motion 25 \
+            --pct-nav 10 \
+            --pct-syskeys 0 \
+            --pct-appswitch 0 \
+            --throttle 80 \
+            -s 120 -v 200 > test-results/monkey.log 2>&1 || true
+
           sleep 3
           adb exec-out screencap -p > test-results/02_after_monkey.png
           adb logcat -d > test-results/logcat.txt
@@ -190,6 +199,7 @@ jobs:
             echo "ERROR: EDIT VIDEO crashed or stopped during Monkey test"
             exit 1
           fi
+          echo "SUCCESS: Native EDIT VIDEO passed launch & Monkey stress test (PID: $AFTER_PID)"
           EOF
           chmod +x run_emulator_test.sh
 
@@ -222,13 +232,13 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: EDIT-VIDEO-test-report
+          name: EDIT-VIDEO-v1.0-test-report
           path: test-results/
           if-no-files-found: warn
           retention-days: 14
 
   release:
-    name: Publish Signed Release APK
+    name: Publish Signed Release APK v1.0
     needs: build_and_test
     runs-on: ubuntu-latest
 
@@ -239,14 +249,14 @@ jobs:
       - name: Download verified Release APK
         uses: actions/download-artifact@v4
         with:
-          name: EDIT-VIDEO-release-apk
+          name: EDIT-VIDEO-v1.0-release-apk
           path: verified-apk
 
       - name: Publish APK to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.0.${{ github.run_number }}
-          name: EDIT VIDEO — Cainari-Factory v3.0.${{ github.run_number }}
+          tag_name: v1.0-build.${{ github.run_number }}
+          name: EDIT VIDEO v1.0 — Cainari-Factory (build ${{ github.run_number }})
           prerelease: false
           make_latest: true
           files: verified-apk/*.apk
