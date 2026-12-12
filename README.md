@@ -20,3 +20,23 @@ Local build with Gradle:
 ```bash
 ./gradlew assembleRelease
 ./gradlew bundleRelease
+```
+
+## Support the Project (Voluntary)
+The app is free, and all features are available right away with no restrictions. If you would like to voluntarily support the development of **EditVideo**:
+
+- **Purpose:** Voluntary developer support (MDL)
+- **IBAN:** `MD37VI022520100012543MDL`
+- **Recipient:** `CONSTANTIN ISTRATII`
+- **Bank:** `BC "Victoriabank" S.A.`
+- **SWIFT:** `VICBMD2X`
+
+## Community & Feedback
+- **Discord:** [https://discord.gg/8RvHEBgu](https://discord.gg/8RvHEBgu)
+- **Repository:** [https://github.com/Cainari-Factory/Cainari-Factory-EditVideo](https://github.com/Cainari-Factory/Cainari-Factory-EditVideo)
+- **Report a Bug:** [Issues](https://github.com/Cainari-Factory/Cainari-Factory-EditVideo/issues) tab
+
+## License
+This project is distributed under the **MIT License** (see the `LICENSE` file for details).  
+Copyright © 2026 Constantin Istratii (Cainari Factory).  
+Based on open-source code licensed under the MIT License (Copyright © 2024 Tharun Birla).
