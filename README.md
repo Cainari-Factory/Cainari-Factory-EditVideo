@@ -1,42 +1,22 @@
 # EditVideo
 
-**EditVideo** — автономный мобильный видеоредактор для Android от **Cainari Factory**.  
-Приложение работает полностью локально на устройстве: без водяных знаков, без обязательной регистрации и без скрытой отправки ваших видео на сторонние серверы.
+**EditVideo** is an offline mobile video editor for Android by **Cainari Factory**.  
+The app runs 100% locally on your device: no watermarks, no required registration, and no hidden uploads of your videos to third-party servers.
 
-## Основные возможности
-- **Монтаж и склейка:** обрезка, разделение и объединение нескольких видеоклипов (MP4, MOV, MKV, WebM) в один проект.
-- **Слои и оформление:** наложение текста, изображений, субтитров и фоновых аудиодорожек.
-- **Эффекты и цвет:** фильтры, цветокоррекция, переходы между клипами, маски и анимация по ключевым кадрам (keyframes).
-- **Трансформация:** изменение скорости, реверс, зеркальное отражение и кадрирование.
-- **Локальный экспорт:** сохранение готового видео, аудио и стоп-кадров напрямую в память телефона.
+## Key Features
+- **Editing & Merging:** trim, split, and combine multiple video clips (MP4, MOV, MKV, WebM) into a single project.
+- **Layers & Overlays:** add text, images, subtitles, and background audio tracks.
+- **Effects & Color:** filters, color adjustments, clip transitions, masks, and keyframe animations.
+- **Transformations:** speed control, reverse playback, mirroring, and cropping.
+- **Local Export:** save finished videos, audio tracks, and still frames directly to your phone's storage.
 
-## Конфиденциальность
-Все операции обработки и рендеринга выполняются локально на устройстве пользователя. Приложение запрашивает доступ к медиафайлам и хранилищу исключительно для открытия исходников и сохранения результатов экспорта. Подробнее см. в `PRIVACY_POLICY.md`.
+## Privacy
+All processing and rendering operations are performed locally on the user's device. The app requests access to media files and storage solely to open source files and save exported results. See `PRIVACY_POLICY.md` for details.
 
-## Сборка проекта
-Проект настроен на автоматическую сборку через **GitHub Actions** — при обновлении ветки `main` автоматически собираются подписанные релизные файлы **APK** (для прямой установки) и **AAB** (для публикации в Google Play) и публикуются в разделе **Releases**.
+## Building the Project
+The project is configured for automated builds via **GitHub Actions** — every update to the `main` branch automatically builds signed release **APK** (for direct installation) and **AAB** (for Google Play publishing) files and publishes them in the **Releases** section.
 
-Локальная сборка через Gradle:
+Local build with Gradle:
 ```bash
 ./gradlew assembleRelease
 ./gradlew bundleRelease
-```
-
-## Поддержка проекта (добровольно)
-Приложение бесплатно, а все функции доступны сразу без ограничений. Если вы хотите добровольно поддержать разработку **EditVideo**:
-
-- **Назначение:** Добровольная поддержка разработчика (MDL)
-- **IBAN:** `MD37VI022520100012543MDL`
-- **Получатель:** `CONSTANTIN ISTRATII`
-- **Банк:** `BC "Victoriabank" S.A.`
-- **SWIFT:** `VICBMD2X`
-
-## Сообщество и обратная связь
-- **Discord:** [https://discord.gg/8RvHEBgu](https://discord.gg/8RvHEBgu)
-- **Репозиторий:** [https://github.com/Cainari-Factory/Cainari-Factory-EditVideo](https://github.com/Cainari-Factory/Cainari-Factory-EditVideo)
-- **Сообщить об ошибке:** вкладка [Issues](https://github.com/Cainari-Factory/Cainari-Factory-EditVideo/issues)
-
-## Лицензия
-Проект распространяется под лицензией **MIT** (подробности в файле `LICENSE`).  
-Copyright © 2026 Constantin Istratii (Cainari Factory).  
-Основано на открытом исходном коде под лицензией MIT (Copyright © 2024 Tharun Birla).
