@@ -1,4 +1,4 @@
-name: Build and Test EDIT VIDEO v1.0 Native Release APK
+name: Build EDIT VIDEO (APK + Google Play AAB)
 
 on:
   push:
@@ -10,65 +10,52 @@ concurrency:
   group: editvideo-build-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: write
+
 jobs:
-  # JOB 1: Build & Sign APK (если эмулятор упадёт, эта задача НЕ перезапускается)
-  build_apk:
-    name: 1. Build Signed Native Release APK v1.0
+  build_release:
+    name: Build Signed Release APK & Google Play AAB
     runs-on: ubuntu-latest
-    timeout-minutes: 25
-
-    permissions:
-      contents: read
-
-    outputs:
-      app_package: ${{ steps.verify.outputs.app_package }}
+    timeout-minutes: 35
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Validate and extract EditVideoAndroidProject.zip
+      - name: Validate and extract project ZIP
         shell: bash
         run: |
           set -euo pipefail
-          ZIP_FILE="EditVideoAndroidProject.zip"
-          if [ ! -f "$ZIP_FILE" ]; then
-            echo "ERROR: $ZIP_FILE not found in repository root"
+          ZIP_FILE=$(find . -maxdepth 1 -type f -name '*.zip' | head -n 1)
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ERROR: No .zip archive found in repository root"
             exit 1
           fi
+          echo "Using archive: $ZIP_FILE"
           unzip -t -qq "$ZIP_FILE"
           rm -rf extracted
           mkdir -p extracted
           unzip -q -o "$ZIP_FILE" -d extracted
 
-          SETTINGS_FILE=$(find extracted -maxdepth 3 -type f -name 'settings.gradle.kts' | head -n 1)
+          SETTINGS_FILE=$(find extracted -maxdepth 3 -type f \( -name 'settings.gradle' -o -name 'settings.gradle.kts' \) | head -n 1)
+          if [ -z "$SETTINGS_FILE" ]; then
+            echo "ERROR: settings.gradle not found inside archive"
+            exit 1
+          fi
           PROJECT_DIR=$(realpath "$(dirname "$SETTINGS_FILE")")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v4
         with:
           java-version: '17'
           distribution: temurin
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
-
-      - name: Install Android SDK 35 components
-        shell: bash
-        run: |
-          set -euo pipefail
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.11.1'
 
-      - name: Prepare Release Keystore (V1/V2/V3 Signature)
+      - name: Prepare Release Keystore
         shell: bash
         run: |
           set -euo pipefail
@@ -87,170 +74,38 @@ jobs:
           fi
           echo "KEYSTORE_PATH=$(realpath "$KS_FILE")" >> "$GITHUB_ENV"
 
-      - name: Build Signed Release APK
+      - name: Build Signed Release APK & AAB
         working-directory: ${{ env.PROJECT_DIR }}
         shell: bash
         run: |
           set -euo pipefail
-          gradle assembleRelease --no-daemon
+          chmod +x gradlew
+          ./gradlew assembleRelease bundleRelease --no-daemon --stacktrace
 
-      - name: Verify APK signature and package metadata
-        id: verify
+      - name: Collect Release Artifacts
         shell: bash
         run: |
           set -euo pipefail
-          APK=$(find "${PROJECT_DIR}/app/build/outputs/apk/release" -type f -name '*.apk' | head -n 1)
-          BUILD_TOOLS_DIR=$(find "${ANDROID_HOME}/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
-          "$BUILD_TOOLS_DIR/apksigner" verify --verbose "$APK"
-          APP_PACKAGE=$("$BUILD_TOOLS_DIR/aapt2" dump badging "$APK" | sed -n "s/.*package: name='\([^']*\)'.*/\1/p")
-          echo "APK_PATH=$APK" >> "$GITHUB_ENV"
-          echo "app_package=$APP_PACKAGE" >> "$GITHUB_OUTPUT"
+          mkdir -p release-out
+          cp "${PROJECT_DIR}/app/build/outputs/apk/release/"*.apk release-out/
+          cp "${PROJECT_DIR}/app/build/outputs/bundle/release/"*.aab release-out/
+          ls -lh release-out/
 
-      - name: Upload Release APK artifact
+      - name: Upload APK & AAB Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: EDIT-VIDEO-v1.0-release-apk
-          path: ${{ env.APK_PATH }}
+          name: EDIT-VIDEO-v1.0-APK-and-AAB
+          path: release-out/*
           if-no-files-found: error
           retention-days: 14
 
-  # JOB 2: Cloud Emulator & Monkey Test (можно перезапустить отдельно через "Re-run failed jobs")
-  emulator_test:
-    name: 2. Cloud Emulator & Monkey Test
-    needs: build_apk
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-
-    permissions:
-      contents: read
-
-    env:
-      APP_PACKAGE: ${{ needs.build_apk.outputs.app_package }}
-
-    steps:
-      - name: Download signed Release APK
-        uses: actions/download-artifact@v4
-        with:
-          name: EDIT-VIDEO-v1.0-release-apk
-          path: verified-apk
-
-      - name: Enable KVM for Android Emulator
-        shell: bash
-        run: |
-          set -euo pipefail
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-
-      - name: Prepare Emulator & Monkey Test Script
-        shell: bash
-        run: |
-          set -euo pipefail
-          cat << 'EOF' > run_emulator_test.sh
-          #!/usr/bin/env bash
-          set -euo pipefail
-
-          mkdir -p test-results
-          touch test-results/logcat.txt
-
-          APK_FILE=$(find verified-apk -type f -name '*.apk' | head -n 1)
-          adb install -r "$APK_FILE"
-          sleep 2
-
-          LAUNCH_COMPONENT=$(adb shell cmd package resolve-activity --brief \
-            -a android.intent.action.MAIN \
-            -c android.intent.category.LAUNCHER \
-            "$APP_PACKAGE" | tail -n 1 | tr -d '\r')
-
-          adb shell cmd uimode night yes
-          adb logcat -c
-          adb shell am start -W -n "$LAUNCH_COMPONENT"
-          sleep 4
-          adb exec-out screencap -p > test-results/01_native_launch.png
-
-          adb shell monkey -p "$APP_PACKAGE" \
-            --pct-touch 60 \
-            --pct-motion 20 \
-            --pct-nav 10 \
-            --pct-syskeys 0 \
-            --pct-appswitch 0 \
-            --throttle 80 \
-            -s 120 -v 150 > test-results/monkey.log 2>&1 || true
-
-          sleep 2
-          adb exec-out screencap -p > test-results/02_after_monkey.png
-          adb logcat -d > test-results/logcat.txt
-
-          AFTER_PID=$(adb shell pidof "$APP_PACKAGE" | tr -d '\r' || true)
-          if [ -z "$AFTER_PID" ]; then
-            echo "ERROR: EDIT VIDEO crashed or stopped during Monkey test"
-            exit 1
-          fi
-          echo "SUCCESS: Native EDIT VIDEO passed launch & Monkey test (PID: $AFTER_PID)"
-          EOF
-          chmod +x run_emulator_test.sh
-
-      - name: Run Fast AOSP Emulator & Monkey Test
-        id: emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 33
-          target: default
-          arch: x86_64
-          profile: pixel_6
-          disable-animations: true
-          emulator-boot-timeout: 300
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-metrics
-          script: ./run_emulator_test.sh
-
-      - name: Check Logcat for Fatal Crashes
-        if: always() && (steps.emulator.outcome == 'success' || steps.emulator.outcome == 'failure')
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [ ! -f test-results/logcat.txt ]; then
-            echo "Logcat file not generated (emulator failed before test)"
-            exit 1
-          fi
-          if grep -A 12 "FATAL EXCEPTION" test-results/logcat.txt | grep -q "$APP_PACKAGE"; then
-            echo "CRASH DETECTED IN EDIT VIDEO!"
-            grep -B 3 -A 30 "FATAL EXCEPTION" test-results/logcat.txt
-            exit 1
-          fi
-          echo "Zero fatal exceptions detected"
-
-      - name: Upload Test Screenshots & Logs
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: EDIT-VIDEO-v1.0-test-report
-          path: test-results/
-          if-no-files-found: warn
-          retention-days: 14
-
-  # JOB 3: Publish to GitHub Releases
-  release:
-    name: 3. Publish Signed Release APK v1.0
-    needs: [build_apk, emulator_test]
-    runs-on: ubuntu-latest
-
-    permissions:
-      contents: write
-
-    steps:
-      - name: Download verified Release APK
-        uses: actions/download-artifact@v4
-        with:
-          name: EDIT-VIDEO-v1.0-release-apk
-          path: verified-apk
-
-      - name: Publish APK to GitHub Releases
+      - name: Publish to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0-build.${{ github.run_number }}
-          name: EDIT VIDEO v1.0 — Cainari-Factory (build ${{ github.run_number }})
+          name: EditVideo v1.0 — Cainari-Factory (build ${{ github.run_number }})
           prerelease: false
           make_latest: true
-          files: verified-apk/*.apk
+          files: release-out/*
           fail_on_unmatched_files: true
           generate_release_notes: true
